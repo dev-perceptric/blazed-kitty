@@ -33,6 +33,8 @@ export async function POST(req: Request) {
   body.append('allow_promotion_codes', 'true');
   body.append('cancel_url', `${origin}/?order=cancelled`);
   body.append('billing_address_collection', 'auto');
+  // Suppliers (AliExpress, CJ) want a phone number for the courier.
+  body.append('phone_number_collection[enabled]', 'true');
   ['US', 'CA', 'GB', 'AU', 'NZ', 'IE', 'DE', 'FR', 'NL', 'ES', 'IT', 'SE', 'DK'].forEach((c) =>
     body.append('shipping_address_collection[allowed_countries][]', c),
   );

@@ -205,6 +205,7 @@ export async function POST(req: Request) {
   } catch (e) {
     // A 500 makes Stripe retry for up to 3 days, so a fix to the catalog or a Printful outage heals itself.
     console.error(`stripe-webhook: failed for ${session.id}`, e);
-    return NextResponse.json({ error: 'Could not send the order to a supplier' }, { status: 500 });
+    // The reason shows in Stripe > Webhooks > event deliveries, so a failed order can be fixed without the server log.
+    return NextResponse.json({ error: 'Could not send the order to a supplier', reason: (e as Error)?.message ?? String(e) }, { status: 500 });
   }
 }
