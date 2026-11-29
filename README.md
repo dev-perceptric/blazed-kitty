@@ -80,6 +80,10 @@ Each Printful order's external ID is a hash of the Stripe session, so a repeated
 
 Set `PRINTFUL_CONFIRM_ORDERS=false` to land orders as Printful drafts while testing.
 
+### Checking orders
+
+Open https://blazedkitty.com/admin/orders and enter `ADMIN_TOKEN` once. Every paid order shows **Sent to supplier**, **Failed** or **Not sent yet**. A failed order shows why it failed (the same reason is saved on the Stripe payment as `fulfil_error`) and a **Retry** button, which is safe to press more than once.
+
 ### Setup
 
 1. Stripe Dashboard → Developers → Webhooks → Add endpoint: `https://blazedkitty.com/api/stripe-webhook`

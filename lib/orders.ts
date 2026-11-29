@@ -48,3 +48,57 @@ export async function findOrder(email: string, number: string): Promise<OrderSta
     tracking,
   };
 }
+
+// ---------- /admin/orders ----------
+
+export interface AdminOrder {
+  sessionId: string;
+  number: string;
+  placed: string;
+  name: string;
+  email: string;
+  total: number;
+  items: string[];
+  /** sent = every supplier has it; failed = the last try failed; waiting = paid but not sent yet. */
+  status: 'sent' | 'failed' | 'waiting';
+  error?: string;
+  failedAt?: string;
+  suppliers: string[];
+}
+
+type ListedSession = Omit<CheckoutSession, 'payment_intent'> & {
+  created: number;
+  amount_total?: number | null;
+  payment_intent?: { id: string; metadata?: Record<string, string> } | string | null;
+  line_items?: { data: { description?: string; quantity?: number | null }[] };
+};
+
+/** The latest paid orders, newest first, with whether each one reached its suppliers. */
+export async function listOrders(limit = 30): Promise<AdminOrder[]> {
+  const q = new URLSearchParams({ limit: String(Math.min(100, limit)), status: 'complete' });
+  q.append('expand[]', 'data.payment_intent');
+  q.append('expand[]', 'data.line_items');
+  const list = await stripe<{ data: ListedSession[] }>(`/checkout/sessions?${q}`);
+  return list.data.map((s) => {
+    const meta = (typeof s.payment_intent === 'object' && s.payment_intent?.metadata) || {};
+    const suppliers = [
+      meta.aliexpress_orders && `AliExpress ${meta.aliexpress_orders.split(':')[1] || meta.aliexpress_orders}`,
+      meta.cj_orders && `CJ ${meta.cj_orders}`,
+      meta.printful_order_id && `Printful ${meta.printful_order_id}`,
+    ].filter(Boolean) as string[];
+    const status: AdminOrder['status'] = meta.fulfil_error ? 'failed' : suppliers.length ? 'sent' : 'waiting';
+    return {
+      sessionId: s.id,
+      number: orderNumber(s.id),
+      placed: new Date(s.created * 1000).toISOString(),
+      name: s.customer_details?.name ?? '',
+      email: s.customer_details?.email ?? '',
+      total: (s.amount_total ?? 0) / 100,
+      items: (s.line_items?.data ?? []).map((li) => `${li.quantity ?? 1} × ${li.description ?? ''}`),
+      status,
+      error: meta.fulfil_error || undefined,
+      failedAt: meta.fulfil_failed_at || undefined,
+      suppliers,
+    };
+  });
+}
