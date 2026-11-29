@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { aeVariant, cjVariant, getProduct, inStock } from '@/lib/products';
 import { isOversized, sizeLabel } from '@/lib/sizing';
+import { checkAe } from '@/lib/ae-health';
+
+export const runtime = 'nodejs';
 
 interface Line { slug: string; color: string; size: string; qty: number }
 
@@ -24,7 +27,25 @@ export async function POST(req: Request) {
     .filter(({ i, p }) => p && p.sizes.includes(i.size) && p.colors.some((c) => c.name === i.color) && i.qty > 0 && i.qty <= 10)
     // CJ items only sell in the color and size combos CJ actually stocks.
     .filter(({ i, p }) => inStock(p!, i.color, i.size));
+  // Pieces taken off the store since they went in the bag.
+  const offStore = items.filter((i) => !getProduct(i.slug)).map((i) => ({ slug: i.slug, color: i.color, size: i.size }));
+  if (offStore.length) {
+    return NextResponse.json({ error: 'Something in your bag sold out, so we took it out. Check your bag and try again.', soldOut: offStore }, { status: 409 });
+  }
   if (lines.length === 0) return NextResponse.json({ error: 'Your bag is empty.' }, { status: 400 });
+
+  // Ask AliExpress, right now, whether each piece can still be ordered in that color and size.
+  const checks = await Promise.all(
+    lines.map(async ({ i, p }) => (p!.ae ? { i, p, live: await checkAe(p!.ae.productId, aeVariant(p!, i.color, i.size)!.skuId) } : { i, p, live: 'ok' as const })),
+  );
+  const soldOut = checks.filter((c) => c.live === 'gone');
+  if (soldOut.length) {
+    const names = soldOut.map((c) => c.p!.name).join(', ');
+    return NextResponse.json(
+      { error: `${names} just sold out in that size, so we took it out of your bag. Nothing was charged.`, soldOut: soldOut.map((c) => ({ slug: c.i.slug, color: c.i.color, size: c.i.size })) },
+      { status: 409 },
+    );
+  }
 
   const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
   const body = new URLSearchParams();

@@ -2,6 +2,7 @@ import type { CategoryId, Dept, LineId } from './taxonomy';
 import type { Attrs } from './tags';
 import CJ_PRODUCTS from './cj-products.json';
 import AE_PRODUCTS from './ae-products.json';
+import AE_DEAD from './ae-dead.json';
 
 export interface Color {
   name: string;
@@ -83,8 +84,11 @@ export interface Product {
 /** Everything we've ever listed, hidden or not. Used to fulfil orders already paid for. */
 export const ALL_PRODUCTS: Product[] = [...(AE_PRODUCTS as Product[]), ...(CJ_PRODUCTS as Product[])];
 
+/** AliExpress listings the seller pulled or sold out of (lib/ae-dead.json, kept fresh by the daily catalog check). */
+const DEAD = new Set<string>(AE_DEAD.ids);
+
 /** What the store shows and sells. */
-export const PRODUCTS: Product[] = ALL_PRODUCTS;
+export const PRODUCTS: Product[] = ALL_PRODUCTS.filter((p) => !(p.ae && DEAD.has(p.ae.productId)));
 
 export function getProduct(slug: string) {
   return PRODUCTS.find((p) => p.slug === slug);

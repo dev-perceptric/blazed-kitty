@@ -1,4 +1,5 @@
 import { keepAliExpressAlive } from './lib/aliexpress';
+import { sweepTick } from './lib/ae-health';
 
 // Keep the AliExpress sign-in fresh while the store is quiet.
 const tick = () =>
@@ -8,3 +9,15 @@ const tick = () =>
 
 setTimeout(tick, 60_000);
 setInterval(tick, 3 * 3600_000);
+
+// Check one AliExpress product every 15 seconds, so the whole catalog is checked about once a day.
+// Waits 10 minutes after a rate limit or sign-in problem so orders always have room to go through.
+const SWEEP_MS = 15_000;
+const sweep = () =>
+  sweepTick()
+    .then(() => setTimeout(sweep, SWEEP_MS))
+    .catch((e) => {
+      console.warn('ae-health: check failed', e.message);
+      setTimeout(sweep, /^paused:/.test(e.message) ? 10 * 60_000 : SWEEP_MS);
+    });
+if (process.env.AE_HEALTH_CHECK !== 'false') setTimeout(sweep, 3 * 60_000);

@@ -7,7 +7,7 @@ import { useCart } from './CartProvider';
 import { formatPrice } from '@/lib/money';
 
 export default function CartDrawer() {
-  const { items, open, setOpen, setQty, remove, subtotal, count } = useCart();
+  const { items, open, setOpen, setQty, remove, removeWhere, subtotal, count } = useCart();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -56,6 +56,11 @@ export default function CartDrawer() {
         // If the browser doesn't leave (blocked, very slow), give the button back after a while.
         setTimeout(() => setBusy(false), 12000);
         return;
+      }
+      // Sold-out pieces come back by name; take them out of the bag so the next try works.
+      if (Array.isArray(data.soldOut) && data.soldOut.length) {
+        const gone = data.soldOut as { slug: string; color: string; size: string }[];
+        removeWhere((it) => gone.some((g) => g.slug === it.slug && g.color === it.color && g.size === it.size));
       }
       setMsg(data.error || 'Checkout did not start. Try again in a minute.');
     } catch {

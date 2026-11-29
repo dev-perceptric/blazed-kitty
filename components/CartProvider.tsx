@@ -20,6 +20,8 @@ interface CartCtx {
   add: (item: Omit<CartItem, 'qty'>, qty?: number) => void;
   setQty: (index: number, qty: number) => void;
   remove: (index: number) => void;
+  /** Takes out every line that matches, e.g. pieces that sold out. */
+  removeWhere: (test: (item: CartItem) => boolean) => void;
   clear: () => void;
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -74,13 +76,14 @@ export default function CartProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const remove = useCallback((index: number) => setItems((prev) => prev.filter((_, i) => i !== index)), []);
+  const removeWhere = useCallback((test: (item: CartItem) => boolean) => setItems((prev) => prev.filter((it) => !test(it))), []);
   const clear = useCallback(() => setItems([]), []);
 
   const value = useMemo<CartCtx>(() => {
     const count = items.reduce((n, i) => n + i.qty, 0);
     const subtotal = items.reduce((n, i) => n + i.price * i.qty, 0);
-    return { items, add, setQty, remove, clear, open, setOpen, count, subtotal };
-  }, [items, add, setQty, remove, clear, open]);
+    return { items, add, setQty, remove, removeWhere, clear, open, setOpen, count, subtotal };
+  }, [items, add, setQty, remove, removeWhere, clear, open]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
