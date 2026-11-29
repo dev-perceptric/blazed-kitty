@@ -1,6 +1,7 @@
 // Order numbers and the Track Order lookup. An order number is "BK-" plus the end of the Stripe Checkout session ID.
 import { stripe, type CheckoutSession } from './stripe';
 import { ae } from './aliexpress';
+import { ALL_PRODUCTS } from './products';
 
 export const orderNumber = (sessionId: string) => `BK-${sessionId.replace(/^cs_(live|test)_/, '').slice(-8).toUpperCase()}`;
 
@@ -40,11 +41,14 @@ export async function findOrder(email: string, number: string): Promise<OrderSta
   const meta = pi?.metadata ?? {};
   const aeIds = (meta.aliexpress_orders ?? '').split(':')[1]?.split(',').filter(Boolean) ?? [];
   const tracking = (await Promise.all(aeIds.map(aeTracking))).flat();
+  if (meta.tracking_number) {
+    tracking.unshift({ number: meta.tracking_number, carrier: meta.tracking_carrier || undefined, url: `https://parcelsapp.com/en/tracking/${encodeURIComponent(meta.tracking_number)}` });
+  }
   return {
     number: orderNumber(session.id),
     placed: new Date(session.created * 1000).toISOString(),
     paid: session.payment_status === 'paid',
-    sentToWarehouse: !!(meta.aliexpress_orders || meta.cj_orders || meta.printful_order_id),
+    sentToWarehouse: !!(meta.aliexpress_orders || meta.cj_orders || meta.printful_order_id || meta.manual_order),
     tracking,
   };
 }
@@ -57,13 +61,18 @@ export interface AdminOrder {
   placed: string;
   name: string;
   email: string;
+  phone?: string;
+  address: string[];
   total: number;
-  items: string[];
+  items: { text: string; image?: string }[];
   /** sent = every supplier has it; failed = the last try failed; waiting = paid but not sent yet. */
   status: 'sent' | 'failed' | 'waiting';
   error?: string;
   failedAt?: string;
   suppliers: string[];
+  manualOrder?: string;
+  tracking?: string;
+  carrier?: string;
 }
 
 type ListedSession = Omit<CheckoutSession, 'payment_intent'> & {
@@ -72,6 +81,12 @@ type ListedSession = Omit<CheckoutSession, 'payment_intent'> & {
   payment_intent?: { id: string; metadata?: Record<string, string> } | string | null;
   line_items?: { data: { description?: string; quantity?: number | null }[] };
 };
+
+/** The product photo for a Stripe line item, matched by name ("Name (Color / Size)"). */
+function photoFor(description: string) {
+  const p = ALL_PRODUCTS.find((x) => description.startsWith(`${x.name} (`) || description === x.name);
+  return p?.photos?.[0]?.src;
+}
 
 /** The latest paid orders, newest first, with whether each one reached its suppliers. */
 export async function listOrders(limit = 30): Promise<AdminOrder[]> {
@@ -88,18 +103,28 @@ export async function listOrders(limit = 30): Promise<AdminOrder[]> {
       meta.manual_order && `By hand: ${meta.manual_order}`,
     ].filter(Boolean) as string[];
     const status: AdminOrder['status'] = meta.manual_order ? 'sent' : meta.fulfil_error ? 'failed' : suppliers.length ? 'sent' : 'waiting';
+    const ship = s.collected_information?.shipping_details ?? s.shipping_details;
+    const a = ship?.address;
+    const address = a
+      ? [ship?.name ?? '', a.line1 ?? '', a.line2 ?? '', [a.city, a.state, a.postal_code].filter(Boolean).join(' '), a.country ?? ''].filter(Boolean)
+      : [];
     return {
       sessionId: s.id,
       number: orderNumber(s.id),
       placed: new Date(s.created * 1000).toISOString(),
       name: s.customer_details?.name ?? '',
       email: s.customer_details?.email ?? '',
+      phone: s.customer_details?.phone ?? undefined,
+      address,
       total: (s.amount_total ?? 0) / 100,
-      items: (s.line_items?.data ?? []).map((li) => `${li.quantity ?? 1} × ${li.description ?? ''}`),
+      items: (s.line_items?.data ?? []).map((li) => ({ text: `${li.quantity ?? 1} × ${li.description ?? ''}`, image: photoFor(li.description ?? '') })),
       status,
       error: (!meta.manual_order && meta.fulfil_error) || undefined,
       failedAt: meta.fulfil_failed_at || undefined,
       suppliers,
+      manualOrder: meta.manual_order || undefined,
+      tracking: meta.tracking_number || undefined,
+      carrier: meta.tracking_carrier || undefined,
     };
   });
 }

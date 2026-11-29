@@ -208,13 +208,24 @@ export async function fulfil(sessionId: string): Promise<FulfilResult> {
   }
 }
 
-/** Marks a paid order as ordered by hand (e.g. "Shein USU1AB075000000N8A3"), so it shows as sent and is never sent again. */
-export async function markManual(sessionId: string, note: string) {
+/**
+ * Saves what the owner typed on /admin/orders onto the Stripe payment. An empty value clears that field.
+ * - manualOrder: where it was ordered by hand (e.g. "Shein USU1AB075000000N8A3"). Shows the order as sent and
+ *   stops the store from sending it to a supplier again.
+ * - tracking / carrier: shown on /admin/orders, in the customer email and on Track Order.
+ */
+export async function updateOrder(sessionId: string, fields: { manualOrder?: string; tracking?: string; carrier?: string }) {
   const session = await getSession(sessionId);
   if (!session.payment_intent) throw new Error('This order has no payment yet');
   const form = new URLSearchParams();
-  form.append('metadata[manual_order]', note.slice(0, 200));
-  form.append('metadata[fulfil_error]', '');
-  form.append('metadata[fulfil_failed_at]', '');
+  if (fields.manualOrder !== undefined) {
+    form.append('metadata[manual_order]', fields.manualOrder.slice(0, 200));
+    if (fields.manualOrder) {
+      form.append('metadata[fulfil_error]', '');
+      form.append('metadata[fulfil_failed_at]', '');
+    }
+  }
+  if (fields.tracking !== undefined) form.append('metadata[tracking_number]', fields.tracking.slice(0, 100));
+  if (fields.carrier !== undefined) form.append('metadata[tracking_carrier]', fields.carrier.slice(0, 60));
   await stripe(`/payment_intents/${session.payment_intent}`, { method: 'POST', form });
 }

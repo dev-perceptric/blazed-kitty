@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdmin } from '@/lib/admin';
-import { fulfil, markManual } from '@/lib/fulfil';
+import { fulfil, updateOrder } from '@/lib/fulfil';
 import { listOrders } from '@/lib/orders';
 
 export const runtime = 'nodejs';
@@ -35,15 +35,19 @@ export async function POST(req: Request) {
   }
 }
 
-// Ordered by hand: PATCH { sessionId, note }. Shows the order as sent and stops the store from sending it again.
+// Edit: PATCH { sessionId, manualOrder?, tracking?, carrier? }. An empty string clears that field.
 export async function PATCH(req: Request) {
   if (!isAdmin(req.headers.get('x-admin-token'))) return denied();
-  const { sessionId, note } = await req.json().catch(() => ({}));
-  if (typeof sessionId !== 'string' || !/^cs_(live|test)_[A-Za-z0-9]+$/.test(sessionId) || typeof note !== 'string' || !note.trim()) {
-    return NextResponse.json({ error: 'Need the order and where you ordered it' }, { status: 400 });
+  const body = await req.json().catch(() => ({}));
+  const { sessionId } = body;
+  if (typeof sessionId !== 'string' || !/^cs_(live|test)_[A-Za-z0-9]+$/.test(sessionId)) {
+    return NextResponse.json({ error: 'Bad order' }, { status: 400 });
   }
+  const pick = (k: string) => (typeof body[k] === 'string' ? (body[k] as string).trim() : undefined);
+  const fields = { manualOrder: pick('manualOrder') ?? pick('note'), tracking: pick('tracking'), carrier: pick('carrier') };
+  if (Object.values(fields).every((v) => v === undefined)) return NextResponse.json({ error: 'Nothing to save' }, { status: 400 });
   try {
-    await markManual(sessionId, note.trim());
+    await updateOrder(sessionId, fields);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });
