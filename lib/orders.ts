@@ -73,6 +73,8 @@ export interface AdminOrder {
   manualOrder?: string;
   tracking?: string;
   carrier?: string;
+  /** When each customer email was sent, by kind ('on-its-way', 'tracking'). */
+  emailsSent: Record<string, string>;
 }
 
 type ListedSession = Omit<CheckoutSession, 'payment_intent'> & {
@@ -88,43 +90,57 @@ function photoFor(description: string) {
   return p?.photos?.[0]?.src;
 }
 
+function toAdminOrder(s: ListedSession): AdminOrder {
+  const meta = (typeof s.payment_intent === 'object' && s.payment_intent?.metadata) || {};
+  const suppliers = [
+    meta.aliexpress_orders && `AliExpress ${meta.aliexpress_orders.split(':')[1] || meta.aliexpress_orders}`,
+    meta.cj_orders && `CJ ${meta.cj_orders}`,
+    meta.printful_order_id && `Printful ${meta.printful_order_id}`,
+    meta.manual_order && `By hand: ${meta.manual_order}`,
+  ].filter(Boolean) as string[];
+  const status: AdminOrder['status'] = meta.manual_order ? 'sent' : meta.fulfil_error ? 'failed' : suppliers.length ? 'sent' : 'waiting';
+  const ship = s.collected_information?.shipping_details ?? s.shipping_details;
+  const a = ship?.address;
+  const address = a
+    ? [ship?.name ?? '', a.line1 ?? '', a.line2 ?? '', [a.city, a.state, a.postal_code].filter(Boolean).join(' '), a.country ?? ''].filter(Boolean)
+    : [];
+  const emailsSent: Record<string, string> = {};
+  for (const [k, v] of Object.entries(meta)) if (k.startsWith('email_') && v) emailsSent[k.slice(6).replace(/_/g, '-')] = v;
+  return {
+    sessionId: s.id,
+    number: orderNumber(s.id),
+    placed: new Date(s.created * 1000).toISOString(),
+    name: s.customer_details?.name ?? '',
+    email: s.customer_details?.email ?? '',
+    phone: s.customer_details?.phone ?? undefined,
+    address,
+    total: (s.amount_total ?? 0) / 100,
+    items: (s.line_items?.data ?? []).map((li) => ({ text: `${li.quantity ?? 1} × ${li.description ?? ''}`, image: photoFor(li.description ?? '') })),
+    status,
+    error: (!meta.manual_order && meta.fulfil_error) || undefined,
+    failedAt: meta.fulfil_failed_at || undefined,
+    suppliers,
+    manualOrder: meta.manual_order || undefined,
+    tracking: meta.tracking_number || undefined,
+    carrier: meta.tracking_carrier || undefined,
+    emailsSent,
+  };
+}
+
 /** The latest paid orders, newest first, with whether each one reached its suppliers. */
 export async function listOrders(limit = 30): Promise<AdminOrder[]> {
   const q = new URLSearchParams({ limit: String(Math.min(100, limit)), status: 'complete' });
   q.append('expand[]', 'data.payment_intent');
   q.append('expand[]', 'data.line_items');
   const list = await stripe<{ data: ListedSession[] }>(`/checkout/sessions?${q}`);
-  return list.data.map((s) => {
-    const meta = (typeof s.payment_intent === 'object' && s.payment_intent?.metadata) || {};
-    const suppliers = [
-      meta.aliexpress_orders && `AliExpress ${meta.aliexpress_orders.split(':')[1] || meta.aliexpress_orders}`,
-      meta.cj_orders && `CJ ${meta.cj_orders}`,
-      meta.printful_order_id && `Printful ${meta.printful_order_id}`,
-      meta.manual_order && `By hand: ${meta.manual_order}`,
-    ].filter(Boolean) as string[];
-    const status: AdminOrder['status'] = meta.manual_order ? 'sent' : meta.fulfil_error ? 'failed' : suppliers.length ? 'sent' : 'waiting';
-    const ship = s.collected_information?.shipping_details ?? s.shipping_details;
-    const a = ship?.address;
-    const address = a
-      ? [ship?.name ?? '', a.line1 ?? '', a.line2 ?? '', [a.city, a.state, a.postal_code].filter(Boolean).join(' '), a.country ?? ''].filter(Boolean)
-      : [];
-    return {
-      sessionId: s.id,
-      number: orderNumber(s.id),
-      placed: new Date(s.created * 1000).toISOString(),
-      name: s.customer_details?.name ?? '',
-      email: s.customer_details?.email ?? '',
-      phone: s.customer_details?.phone ?? undefined,
-      address,
-      total: (s.amount_total ?? 0) / 100,
-      items: (s.line_items?.data ?? []).map((li) => ({ text: `${li.quantity ?? 1} × ${li.description ?? ''}`, image: photoFor(li.description ?? '') })),
-      status,
-      error: (!meta.manual_order && meta.fulfil_error) || undefined,
-      failedAt: meta.fulfil_failed_at || undefined,
-      suppliers,
-      manualOrder: meta.manual_order || undefined,
-      tracking: meta.tracking_number || undefined,
-      carrier: meta.tracking_carrier || undefined,
-    };
-  });
+  return list.data.map(toAdminOrder);
+}
+
+/** One order, the same shape as listOrders. */
+export async function getAdminOrder(sessionId: string): Promise<AdminOrder> {
+  const q = new URLSearchParams();
+  q.append('expand[]', 'payment_intent');
+  q.append('expand[]', 'line_items');
+  const s = await stripe<ListedSession>(`/checkout/sessions/${encodeURIComponent(sessionId)}?${q}`);
+  return toAdminOrder(s);
 }

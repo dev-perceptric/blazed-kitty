@@ -80,6 +80,12 @@ Each Printful order's external ID is a hash of the Stripe session, so a repeated
 
 Set `PRINTFUL_CONFIRM_ORDERS=false` to land orders as Printful drafts while testing.
 
+### Customer emails
+
+On https://blazedkitty.com/admin/orders, **Email customer** shows the email ("Order on its way" or "Tracking number"). **Send me a test** sends a copy to you; **Send to …** sends it to the customer and notes the date on the order.
+
+Sending goes through Resend. Under **Email settings**, paste a Resend API key (saved on the server in `/app/data/mail.json`, never in the code) and set the From address (default `Blazed Kitty <orders@blazedkitty.com>`). Replies go to `support@blazedkitty.com`. The From domain must be verified in Resend: add the DNS records Resend shows for it in Cloudflare.
+
 ### Sold-out AliExpress pieces
 
 AliExpress sellers pull listings and sell out without warning, so the store checks two ways:

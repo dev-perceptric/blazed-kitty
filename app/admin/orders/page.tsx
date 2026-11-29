@@ -128,6 +128,8 @@ export default function OrdersPage() {
           </div>
         )}
 
+        {saved && <EmailSettings />}
+
         {msg && <p style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 8, padding: 14, margin: '12px 0' }}>{msg}</p>}
         {orders && orders.length === 0 && <p>No paid orders yet.</p>}
 
@@ -173,6 +175,12 @@ export default function OrdersPage() {
                     <span style={{ color: C.muted }}>Not added yet</span>
                   )}
                 </div>
+                {Object.keys(o.emailsSent).length > 0 && (
+                  <div>
+                    <span style={label}>Emails sent </span>{' '}
+                    {Object.entries(o.emailsSent).map(([k, at]) => `${k === 'tracking' ? 'Tracking' : 'On its way'} (${new Date(at).toLocaleDateString()})`).join(' · ')}
+                  </div>
+                )}
                 {o.error && (
                   <div style={{ color: STATUS.failed.fg, wordBreak: 'break-word' }}>
                     <span style={label}>Why it failed </span> {o.error}{o.failedAt ? ` (${new Date(o.failedAt).toLocaleString()})` : ''}
@@ -198,7 +206,7 @@ export default function OrdersPage() {
         })}
       </div>
 
-      {emailing && <EmailPreview o={emailing} onClose={() => setEmailing(null)} />}
+      {emailing && <EmailPreview o={emailing} onClose={() => setEmailing(null)} onSent={load} />}
     </div>
   );
 }
@@ -241,7 +249,18 @@ function EditForm({ o, busy, onSave, onCancel }: {
   );
 }
 
-function EmailPreview({ o, onClose }: { o: AdminOrder; onClose: () => void }) {
+async function adminFetch(method: string, url: string, body?: unknown) {
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Token': localStorage.getItem('bk-admin') || '' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+  return data;
+}
+
+function EmailPreview({ o, onClose, onSent }: { o: AdminOrder; onClose: () => void; onSent: () => void }) {
   const [kind, setKind] = useState<EmailKind>(o.tracking ? 'tracking' : 'on-its-way');
   const [copied, setCopied] = useState('');
   const email = useMemo(() => buildEmail(kind, o), [kind, o]);
@@ -263,6 +282,32 @@ function EmailPreview({ o, onClose }: { o: AdminOrder; onClose: () => void }) {
     await navigator.clipboard.writeText(value);
     setCopied(what);
   }
+
+  const [testTo, setTestTo] = useState(() => (typeof window !== 'undefined' && localStorage.getItem('bk-test-email')) || '');
+  const [sending, setSending] = useState('');
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [ready, setReady] = useState<boolean | null>(null);
+  useEffect(() => {
+    adminFetch('GET', '/api/admin/email').then((s) => setReady(!!s.ready)).catch(() => setReady(false));
+  }, []);
+
+  async function send(test: boolean) {
+    if (!test && !window.confirm(`Send “${email.subject}” to ${o.email}?`)) return;
+    if (test) {
+      try { localStorage.setItem('bk-test-email', testTo.trim()); } catch { /* fine */ }
+    }
+    setSending(test ? 'test' : 'real');
+    setResult(null);
+    try {
+      const r = await adminFetch('POST', '/api/admin/email', { sessionId: o.sessionId, kind, ...(test ? { to: testTo.trim() } : {}) });
+      setResult({ ok: true, text: test ? `Test sent to ${r.to}. Check your inbox (and spam).` : `Sent to ${r.to}.` });
+      if (!test) onSent();
+    } catch (e) {
+      setResult({ ok: false, text: (e as Error).message });
+    }
+    setSending('');
+  }
+  const sentAt = o.emailsSent[kind];
 
   const mailto = `mailto:${encodeURIComponent(o.email)}?subject=${encodeURIComponent(email.subject)}&body=${encodeURIComponent(email.text)}`;
 
@@ -298,16 +343,91 @@ function EmailPreview({ o, onClose }: { o: AdminOrder; onClose: () => void }) {
         <iframe title="Email preview" srcDoc={`<!doctype html><meta charset="utf-8"><body style="margin:0">${email.html}</body>`}
           style={{ width: '100%', height: 560, border: `1px solid ${C.line}`, borderRadius: 10, background: C.bg }} />
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={copyEmail}>{copied === 'email' ? 'Copied! Paste it in your email' : 'Copy email'}</button>
-          <a className="btn" href={mailto} style={ghost}>Open in my email app</a>
+        {result && (
+          <p style={{ background: result.ok ? STATUS.sent.bg : STATUS.failed.bg, color: result.ok ? STATUS.sent.fg : STATUS.failed.fg, padding: 10, borderRadius: 8, fontSize: 14, marginTop: 12 }}>{result.text}</p>
+        )}
+        {ready === false && (
+          <p style={{ background: STATUS.waiting.bg, color: STATUS.waiting.fg, padding: 10, borderRadius: 8, fontSize: 14, marginTop: 12 }}>
+            Sending from the store isn’t set up yet. Add your Resend key under <b>Email settings</b>, or copy the email for now.
+          </p>
+        )}
+
+        <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button className="btn" disabled={!ready || !!sending || (kind === 'tracking' && !o.tracking)} onClick={() => send(false)}>
+            {sending === 'real' ? 'Sending…' : `Send to ${o.name.split(' ')[0] || 'customer'}`}
+          </button>
+          {sentAt && <span style={{ color: C.muted, fontSize: 13 }}>Already sent {new Date(sentAt).toLocaleString()}</span>}
         </div>
-        <p style={{ color: C.muted, fontSize: 13, marginTop: 10 }}>
-          “Copy email” keeps the design when you paste into Gmail, Outlook or Apple Mail. “Open in my email app” fills in a plain-text version.
-        </p>
+
+        <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+          <input style={{ ...input, flex: '1 1 220px', width: 'auto' }} type="email" placeholder="Your email, for a test copy" value={testTo} onChange={(e) => setTestTo(e.target.value)} />
+          <button className="btn" style={ghost} disabled={!ready || !!sending || !testTo.trim() || (kind === 'tracking' && !o.tracking)} onClick={() => send(true)}>
+            {sending === 'test' ? 'Sending…' : 'Send me a test'}
+          </button>
+        </div>
+
+        <details style={{ marginTop: 14 }}>
+          <summary style={{ cursor: 'pointer', color: C.muted, fontSize: 13 }}>Or send it yourself</summary>
+          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <button className="btn" style={ghost} onClick={copyEmail}>{copied === 'email' ? 'Copied! Paste it in your email' : 'Copy email'}</button>
+            <a className="btn" href={mailto} style={ghost}>Open in my email app</a>
+          </div>
+        </details>
       </div>
     </div>
   );
 }
 
 const linkBtn = { background: 'none', border: 0, color: C.pink, fontWeight: 700, cursor: 'pointer', fontSize: 13, marginLeft: 6 };
+
+function EmailSettings() {
+  const [st, setSt] = useState<{ ready: boolean; from: string; replyTo: string; domain: string; domainStatus?: string; keyEnd?: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [key, setKey] = useState('');
+  const [from, setFrom] = useState('');
+  const [msg, setMsg] = useState('');
+  const load = () => adminFetch('GET', '/api/admin/email').then((s) => { setSt(s); setFrom(s.from); }).catch(() => undefined);
+  useEffect(() => { load(); }, []);
+  if (!st) return null;
+  const good = st.ready && (st.domainStatus === undefined || st.domainStatus === 'verified');
+  return (
+    <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, padding: '12px 16px', margin: '12px 0' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 14 }}>
+          <span style={label}>Email settings </span>{' '}
+          {st.ready
+            ? <>Sending as <b>{st.from}</b>{st.domainStatus && st.domainStatus !== 'verified' ? <span style={{ color: STATUS.waiting.fg }}> · domain {st.domainStatus}</span> : null}</>
+            : <span style={{ color: STATUS.waiting.fg }}>Not set up yet</span>}
+        </div>
+        <button onClick={() => setOpen(!open)} style={{ background: 'none', border: 0, textDecoration: 'underline', cursor: 'pointer', fontSize: 14 }}>{open ? 'Close' : good ? 'Change' : 'Set up'}</button>
+      </div>
+      {open && (
+        <form
+          style={{ display: 'grid', gap: 10, marginTop: 12 }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setMsg('');
+            try {
+              const s = await adminFetch('PUT', '/api/admin/email', { resendKey: key || undefined, from });
+              setSt(s); setKey(''); setMsg('Saved.');
+            } catch (err) { setMsg((err as Error).message); }
+          }}
+        >
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={label}>Resend API key {st.keyEnd ? `(saved, ends in ${st.keyEnd})` : ''}</span>
+            <input style={input} type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="re_… (leave empty to keep the saved one)" autoComplete="off" />
+          </label>
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={label}>Send from</span>
+            <input style={input} value={from} onChange={(e) => setFrom(e.target.value)} />
+          </label>
+          <div style={{ color: C.muted, fontSize: 13 }}>Replies go to {st.replyTo}.</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button className="btn" type="submit">Save</button>
+            {msg && <span style={{ fontSize: 14 }}>{msg}</span>}
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
