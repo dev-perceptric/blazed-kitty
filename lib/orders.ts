@@ -85,8 +85,9 @@ export async function listOrders(limit = 30): Promise<AdminOrder[]> {
       meta.aliexpress_orders && `AliExpress ${meta.aliexpress_orders.split(':')[1] || meta.aliexpress_orders}`,
       meta.cj_orders && `CJ ${meta.cj_orders}`,
       meta.printful_order_id && `Printful ${meta.printful_order_id}`,
+      meta.manual_order && `By hand: ${meta.manual_order}`,
     ].filter(Boolean) as string[];
-    const status: AdminOrder['status'] = meta.fulfil_error ? 'failed' : suppliers.length ? 'sent' : 'waiting';
+    const status: AdminOrder['status'] = meta.manual_order ? 'sent' : meta.fulfil_error ? 'failed' : suppliers.length ? 'sent' : 'waiting';
     return {
       sessionId: s.id,
       number: orderNumber(s.id),
@@ -96,7 +97,7 @@ export async function listOrders(limit = 30): Promise<AdminOrder[]> {
       total: (s.amount_total ?? 0) / 100,
       items: (s.line_items?.data ?? []).map((li) => `${li.quantity ?? 1} × ${li.description ?? ''}`),
       status,
-      error: meta.fulfil_error || undefined,
+      error: (!meta.manual_order && meta.fulfil_error) || undefined,
       failedAt: meta.fulfil_failed_at || undefined,
       suppliers,
     };

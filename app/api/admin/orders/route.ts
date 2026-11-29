@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdmin } from '@/lib/admin';
-import { fulfil } from '@/lib/fulfil';
+import { fulfil, markManual } from '@/lib/fulfil';
 import { listOrders } from '@/lib/orders';
 
 export const runtime = 'nodejs';
@@ -32,5 +32,20 @@ export async function POST(req: Request) {
   } catch (e) {
     console.error(`admin retry: failed for ${sessionId}`, e);
     return NextResponse.json({ error: (e as Error)?.message || String(e) }, { status: 502 });
+  }
+}
+
+// Ordered by hand: PATCH { sessionId, note }. Shows the order as sent and stops the store from sending it again.
+export async function PATCH(req: Request) {
+  if (!isAdmin(req.headers.get('x-admin-token'))) return denied();
+  const { sessionId, note } = await req.json().catch(() => ({}));
+  if (typeof sessionId !== 'string' || !/^cs_(live|test)_[A-Za-z0-9]+$/.test(sessionId) || typeof note !== 'string' || !note.trim()) {
+    return NextResponse.json({ error: 'Need the order and where you ordered it' }, { status: 400 });
+  }
+  try {
+    await markManual(sessionId, note.trim());
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }
 }

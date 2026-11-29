@@ -169,7 +169,7 @@ async function placeOrders(session: CheckoutSession, sessionId: string) {
   return result;
 }
 
-export type FulfilResult = Awaited<ReturnType<typeof placeOrders>>;
+export type FulfilResult = Awaited<ReturnType<typeof placeOrders>> & { manual?: string };
 
 /** Saves (or clears) the last failure on the Stripe payment, so it shows on /admin/orders and in Stripe. */
 async function noteFailure(paymentIntent: string | null | undefined, reason: string) {
@@ -194,6 +194,10 @@ export async function fulfil(sessionId: string): Promise<FulfilResult> {
   const pi = session.payment_intent
     ? await stripe<{ metadata?: Record<string, string> }>(`/payment_intents/${session.payment_intent}`).catch(() => null)
     : null;
+  // Ordered by hand (for example from another shop when the listing died): never send it again.
+  if (pi?.metadata?.manual_order) {
+    return { manual: pi.metadata.manual_order } as FulfilResult;
+  }
   try {
     const result = await placeOrders(session, sessionId);
     if (pi?.metadata?.fulfil_error) await noteFailure(session.payment_intent, '');
@@ -202,4 +206,15 @@ export async function fulfil(sessionId: string): Promise<FulfilResult> {
     await noteFailure(session.payment_intent, (e as Error)?.message || String(e));
     throw e;
   }
+}
+
+/** Marks a paid order as ordered by hand (e.g. "Shein USU1AB075000000N8A3"), so it shows as sent and is never sent again. */
+export async function markManual(sessionId: string, note: string) {
+  const session = await getSession(sessionId);
+  if (!session.payment_intent) throw new Error('This order has no payment yet');
+  const form = new URLSearchParams();
+  form.append('metadata[manual_order]', note.slice(0, 200));
+  form.append('metadata[fulfil_error]', '');
+  form.append('metadata[fulfil_failed_at]', '');
+  await stripe(`/payment_intents/${session.payment_intent}`, { method: 'POST', form });
 }

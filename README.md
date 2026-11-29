@@ -91,7 +91,7 @@ Every day `.github/workflows/catalog-health.yml` copies that list into `lib/ae-d
 
 ### Checking orders
 
-Open https://blazedkitty.com/admin/orders and enter `ADMIN_TOKEN` once. Every paid order shows **Sent to supplier**, **Failed** or **Not sent yet**. A failed order shows why it failed (the same reason is saved on the Stripe payment as `fulfil_error`) and a **Retry** button, which is safe to press more than once.
+Open https://blazedkitty.com/admin/orders and enter `ADMIN_TOKEN` once. Every paid order shows **Sent to supplier**, **Failed** or **Not sent yet**. A failed order shows why it failed (the same reason is saved on the Stripe payment as `fulfil_error`) and a **Retry** button, which is safe to press more than once. If you order a piece by hand somewhere else, press **I ordered it by hand** and type where (for example `Shein USU1AB075000000N8A3`). It's saved on the Stripe payment as `manual_order`; the order then shows as sent and is never sent to a supplier again.
 
 ### Setup
 

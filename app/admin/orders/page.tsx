@@ -18,7 +18,7 @@ export default function OrdersPage() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState('');
 
-  async function call(method: 'GET' | 'POST', body?: unknown) {
+  async function call(method: 'GET' | 'POST' | 'PATCH', body?: unknown) {
     const res = await fetch('/api/admin/orders', {
       method,
       headers: { 'Content-Type': 'application/json', 'X-Admin-Token': localStorage.getItem('bk-admin') || '' },
@@ -49,6 +49,20 @@ export default function OrdersPage() {
       setMsg(`${o.number} was sent to the supplier.`);
     } catch (e) {
       setMsg(`${o.number} failed again: ${(e as Error).message}`);
+    }
+    setBusy('');
+    load();
+  }
+
+  async function markHand(o: AdminOrder) {
+    const note = window.prompt(`Where did you order ${o.number}? For example: Shein USU1AB075000000N8A3`);
+    if (!note?.trim()) return;
+    setBusy(o.sessionId);
+    try {
+      await call('PATCH', { sessionId: o.sessionId, note: note.trim() });
+      setMsg(`${o.number} is marked as ordered by hand.`);
+    } catch (e) {
+      setMsg((e as Error).message);
     }
     setBusy('');
     load();
@@ -113,9 +127,14 @@ export default function OrdersPage() {
             </p>
           )}
           {o.status !== 'sent' && (
-            <button className="btn" style={{ marginTop: 12 }} disabled={busy === o.sessionId} onClick={() => retry(o)}>
-              {busy === o.sessionId ? 'Sending…' : 'Retry'}
-            </button>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+              <button className="btn" disabled={busy === o.sessionId} onClick={() => retry(o)}>
+                {busy === o.sessionId ? 'Working…' : 'Retry'}
+              </button>
+              <button className="btn" disabled={busy === o.sessionId} onClick={() => markHand(o)} style={{ background: 'transparent', border: '1px solid #666' }}>
+                I ordered it by hand
+              </button>
+            </div>
           )}
         </div>
       ))}
