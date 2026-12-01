@@ -401,6 +401,7 @@ function EmailSettings() {
         </div>
         <button onClick={() => setOpen(!open)} style={{ background: 'none', border: 0, textDecoration: 'underline', cursor: 'pointer', fontSize: 14 }}>{open ? 'Close' : good ? 'Change' : 'Set up'}</button>
       </div>
+      {st.ready && <SyncBuyers />}
       {open && (
         <form
           style={{ display: 'grid', gap: 10, marginTop: 12 }}
@@ -421,13 +422,44 @@ function EmailSettings() {
             <span style={label}>Send from</span>
             <input style={input} value={from} onChange={(e) => setFrom(e.target.value)} />
           </label>
-          <div style={{ color: C.muted, fontSize: 13 }}>Replies go to {st.replyTo}.</div>
+          <div style={{ color: C.muted, fontSize: 13 }}>
+            Replies go to {st.replyTo}. Use a Resend key with <b>Full access</b>: it sends emails and keeps the customer list.
+          </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <button className="btn" type="submit">Save</button>
             {msg && <span style={{ fontSize: 14 }}>{msg}</span>}
           </div>
         </form>
       )}
+    </div>
+  );
+}
+
+function SyncBuyers() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  return (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 10, fontSize: 14 }}>
+      <span style={label}>Customer list</span>
+      <span style={{ color: C.muted }}>New buyers and newsletter signups go to Resend on their own.</span>
+      <button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setMsg('');
+          try {
+            const r = await adminFetch('POST', '/api/admin/contacts');
+            setMsg(`Synced ${r.synced} of ${r.buyers} past buyers.${r.failed?.length ? ` Problem: ${r.failed[0]}` : ''}`);
+          } catch (e) {
+            setMsg((e as Error).message);
+          }
+          setBusy(false);
+        }}
+        style={{ background: 'none', border: 0, textDecoration: 'underline', cursor: 'pointer', fontSize: 14 }}
+      >
+        {busy ? 'Syncing…' : 'Sync past buyers'}
+      </button>
+      {msg && <span>{msg}</span>}
     </div>
   );
 }

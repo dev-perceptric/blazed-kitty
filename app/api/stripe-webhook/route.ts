@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fulfil } from '@/lib/fulfil';
+import { syncBuyer } from '@/lib/contacts';
 import { verifyStripeSignature, type CheckoutSession } from '@/lib/stripe';
 
 export const runtime = 'nodejs';
@@ -29,6 +30,14 @@ export async function POST(req: Request) {
   // Bank-transfer style payments finish later and come back as async_payment_succeeded.
   if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') {
     return NextResponse.json({ received: true, waiting: session.payment_status });
+  }
+
+  // Copy the buyer into the Resend customer list. Never blocks or fails the order.
+  const email = session.customer_details?.email;
+  if (email) {
+    syncBuyer(email).catch((e) => {
+      if (!/not set up/i.test(e.message)) console.warn('contacts: could not sync buyer', e.message);
+    });
   }
 
   try {

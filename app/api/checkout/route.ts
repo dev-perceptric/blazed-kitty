@@ -56,6 +56,8 @@ export async function POST(req: Request) {
   body.append('billing_address_collection', 'auto');
   // Suppliers (AliExpress, CJ) want a phone number for the courier.
   body.append('phone_number_collection[enabled]', 'true');
+  // "Send me offers" box: Stripe shows it where the buyer's country needs it. The answer goes to the Resend customer list.
+  body.append('consent_collection[promotions]', 'auto');
   ['US', 'CA', 'GB', 'AU', 'NZ', 'IE', 'DE', 'FR', 'NL', 'ES', 'IT', 'SE', 'DK'].forEach((c) =>
     body.append('shipping_address_collection[allowed_countries][]', c),
   );

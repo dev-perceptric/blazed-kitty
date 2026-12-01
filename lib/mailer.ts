@@ -24,7 +24,7 @@ export async function saveMailSettings(next: MailSettings) {
   await fs.writeFile(file(), JSON.stringify(merged), { mode: 0o600 });
 }
 
-async function config() {
+export async function config() {
   const s = await load();
   return {
     key: s.resendKey || process.env.RESEND_SEND_KEY || '',
@@ -33,7 +33,14 @@ async function config() {
   };
 }
 
-async function resend<T = any>(pathname: string, key: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+/** Thrown by resend() with the HTTP status, so callers can tell "not found" from real errors. */
+export class ResendError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
+export async function resend<T = any>(pathname: string, key: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(`https://api.resend.com${pathname}`, {
     method: init.method ?? 'GET',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -41,7 +48,7 @@ async function resend<T = any>(pathname: string, key: string, init: { method?: s
     cache: 'no-store',
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Resend: ${data?.message ?? res.status}`);
+  if (!res.ok) throw new ResendError(`Resend: ${data?.message ?? res.status}`, res.status);
   return data as T;
 }
 
