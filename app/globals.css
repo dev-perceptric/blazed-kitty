@@ -455,6 +455,19 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .info-body h2:first-child { margin-top: 0; }
 .info-body p { color: var(--muted); }
 .info-body .link { color: var(--text); }
+.info-body ul { color: var(--muted); margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.info-body h3 { font-size: 15px; font-weight: 700; margin-top: 6px; }
+.info-body .updated { font-size: 13px; color: var(--muted); }
+.info-body .note { background: var(--bg); border-radius: var(--radius); padding: 14px 16px; color: var(--text); }
+.info-body .model-form { border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 16px 18px; color: var(--text); white-space: pre-line; font-size: 14px; }
+.wd-form { display: grid; gap: 12px; }
+.wd-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text); }
+.wd-form input, .wd-form textarea { font: inherit; font-weight: 400; padding: 11px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: #fff; color: var(--text); }
+.wd-form .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.wd-form .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.guide-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.guide-links a { border: 1px solid var(--line-strong); border-radius: 999px; padding: 6px 12px; font-size: 14px; color: var(--text); }
+.guide-links a:hover { border-color: var(--text); }
 .shop-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 8px; }
 .notfound { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; padding-block: 40px; }
 .soon-block { display: grid; gap: 24px; padding: 40px 0; }

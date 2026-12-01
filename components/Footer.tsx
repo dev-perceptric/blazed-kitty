@@ -11,6 +11,7 @@ export default function Footer() {
         <nav aria-label="Shop">
           <h4>Shop</h4>
           <Link href="/collections/all">All Y2K Clothing</Link>
+          <Link href="/y2k-fashion">Y2K Fashion Guide</Link>
           {menu.depts.map((d) => <Link key={d.id} href={d.href}>{d.label}</Link>)}
           {menu.fresh.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
         </nav>
@@ -29,6 +30,9 @@ export default function Footer() {
           <Link href="/contact">Contact</Link>
           <Link href="/about">About</Link>
           <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <Link href="/payment-policy">Payments</Link>
+          <Link href="/withdrawal">Withdrawal Form</Link>
         </nav>
         <div className="footer-news">
           <h4>Join the Bad Kitty Club</h4>

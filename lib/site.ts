@@ -3,6 +3,11 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://blazedkitty
 export const STORE_NAME = 'Blazed Kitty';
 export const BRAND = 'BlazedKitty';
 export const SUPPORT_EMAIL = 'support@blazedkitty.com';
+/** The company behind the store, shown on the legal pages. */
+export const LEGAL_NAME = 'Perceptric LLC';
+export const LEGAL_ADDRESS = '16192 Coastal Highway, Lewes, DE 19958, United States';
+/** Last time the legal pages (privacy, terms, payments, withdrawal) changed. */
+export const LEGAL_UPDATED = 'December 1, 2026';
 export const RETURN_DAYS = 14;
 /** Countries checkout ships to (keep in step with app/api/checkout). */
 export const SHIP_COUNTRIES = ['US', 'CA', 'GB', 'AU', 'NZ', 'IE', 'DE', 'FR', 'NL', 'ES', 'IT', 'SE', 'DK'];
