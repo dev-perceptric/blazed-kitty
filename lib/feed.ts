@@ -45,6 +45,8 @@ export function filterAndSort(products: Product[], search: Partial<Record<string
   if (sort === 'new') list = [...list].reverse();
   if (sort === 'price-asc') list = [...list].sort((a, b) => a.price - b.price);
   if (sort === 'price-desc') list = [...list].sort((a, b) => b.price - a.price);
+  // Sold-out pieces stay on the page, after everything that can be bought.
+  if (list.some((p) => p.soldOut)) list = [...list.filter((p) => !p.soldOut), ...list.filter((p) => p.soldOut)];
   return { list, filters, sort };
 }
 
@@ -66,7 +68,7 @@ export function similar(product: Product, pool: Product[]) {
 
 /** "You may also like": same category first (closest match first), then the same vibe from other categories. */
 export function alsoLike(product: Product) {
-  const others = SHOP.filter((p) => p.slug !== product.slug);
+  const others = SHOP.filter((p) => p.slug !== product.slug && !p.soldOut);
   const same = similar(product, others.filter((p) => p.category === product.category));
   const vibe = similar(product, others.filter((p) => p.category !== product.category && p.attrs?.vibe && p.attrs.vibe === product.attrs?.vibe));
   return [...same, ...vibe];
@@ -113,7 +115,7 @@ export function pairWith(product: Product, group: GroupId) {
   const test = groupTest(group);
   if (!test) return [];
   const score = pairScorer(product);
-  return SHOP.filter((p) => p.slug !== product.slug && test(p)).map((p) => ({ p, s: score(p) })).sort((x, y) => y.s - x.s).map((x) => x.p);
+  return SHOP.filter((p) => p.slug !== product.slug && !p.soldOut && test(p)).map((p) => ({ p, s: score(p) })).sort((x, y) => y.s - x.s).map((x) => x.p);
 }
 
 // ---------- Complete the look: one piece from each slot that finishes an outfit ----------
@@ -174,7 +176,7 @@ export function completeLook(product: Product) {
   const out: Product[] = [];
   plan.forEach((slot, i) => {
     const ranked = SHOP
-      .filter((p) => !used.has(p.slug) && !p.afterDark && slot.cats.includes(p.category) && !(slot === S.accessory && p.category === product.category))
+      .filter((p) => !used.has(p.slug) && !p.afterDark && !p.soldOut && slot.cats.includes(p.category) && !(slot === S.accessory && p.category === product.category))
       .filter((p) => (!slot.sub || slot.sub.includes(p.attrs?.sub ?? '')) && !slot.not?.test(p.name))
       .map((p) => ({ p, s: score(p) }))
       .sort((x, y) => y.s - x.s);

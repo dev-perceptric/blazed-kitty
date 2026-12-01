@@ -93,7 +93,7 @@ AliExpress sellers pull listings and sell out without warning, so the store chec
 1. **At checkout** the store asks AliExpress whether each piece can still be ordered in that color and size. If not, the buyer sees "sold out", the piece leaves their bag and nothing is charged. If AliExpress can't be reached, the sale goes ahead.
 2. **In the background** the server checks one AliExpress product every 15 seconds (the whole catalog about once a day) and keeps a list of gone listings in `/app/data/ae-health.json`. A listing must look gone twice in a row. See it at https://blazedkitty.com/api/catalog/dead. Turn it off with `AE_HEALTH_CHECK=false`.
 
-Every day `.github/workflows/catalog-health.yml` copies that list into `lib/ae-dead.json` and rebuilds the store if it changed. Products on the list drop off every page, search and the Google feed. Paid orders can still look them up.
+Every day `.github/workflows/catalog-health.yml` copies that list into `lib/ae-dead.json` and rebuilds the store if it changed. Products on the list stay on the site with an **Out of stock** tag: they sort after everything else in collections and search, can't be added to the bag, are left out of recommendations, and show as `out_of_stock` in the Google feed. If a listing comes back, the next check clears the tag.
 
 ### Checking orders
 

@@ -273,6 +273,8 @@ export function productsIn(c: CollectionDef, dept?: DeptId): Product[] {
   if (c.order === 'new') list = [...list].sort((a, b) => ORDER.get(b.slug)! - ORDER.get(a.slug)!);
   // Trending: pieces sold in the most colors and sizes (usually the seller's best sellers), mixed across categories.
   if (c.slug === 'y2k-trending') list = mixed(list, (a, b) => b.colors.length * b.sizes.length - a.colors.length * a.sizes.length || ORDER.get(b.slug)! - ORDER.get(a.slug)!);
+  // Sold-out pieces stay listed, after everything that can be bought.
+  if (list.some((p) => p.soldOut)) list = [...list.filter((p) => !p.soldOut), ...list.filter((p) => p.soldOut)];
   cache.set(key, list);
   return list;
 }

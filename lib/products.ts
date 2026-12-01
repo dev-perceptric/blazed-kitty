@@ -77,6 +77,8 @@ export interface Product {
   tags?: string[];
   /** Detailed tags read from the photos (lib/tags.ts). */
   attrs?: Attrs;
+  /** The supplier stopped selling it (lib/ae-dead.json). Still listed, tagged "Out of stock", can't be bought. */
+  soldOut?: boolean;
 }
 
 // CJ Dropshipping products, written by scripts/cj_catalog.py from scripts/cj_picks.json.
@@ -86,9 +88,10 @@ export const ALL_PRODUCTS: Product[] = [...(AE_PRODUCTS as Product[]), ...(CJ_PR
 
 /** AliExpress listings the seller pulled or sold out of (lib/ae-dead.json, kept fresh by the daily catalog check). */
 const DEAD = new Set<string>(AE_DEAD.ids);
+for (const p of ALL_PRODUCTS) if (p.ae && DEAD.has(p.ae.productId)) p.soldOut = true;
 
-/** What the store shows and sells. */
-export const PRODUCTS: Product[] = ALL_PRODUCTS.filter((p) => !(p.ae && DEAD.has(p.ae.productId)));
+/** What the store shows. Sold-out pieces stay listed (tagged, sorted last) but can't be bought. */
+export const PRODUCTS: Product[] = ALL_PRODUCTS;
 
 export function getProduct(slug: string) {
   return PRODUCTS.find((p) => p.slug === slug);

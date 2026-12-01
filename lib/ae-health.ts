@@ -2,7 +2,7 @@
 // - checkAe(): live check at checkout, so nobody pays for something that can't be ordered.
 // - sweepTick(): walks the whole AliExpress catalog in the background, one product at a time, and records
 //   which listings are gone. GET /api/catalog/dead serves that list, and a daily GitHub job copies it into
-//   lib/ae-dead.json and rebuilds the store without those products.
+//   lib/ae-dead.json and rebuilds the store with those products tagged Out of stock.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { ae, AliExpressError } from './aliexpress';
@@ -31,9 +31,9 @@ async function load(): Promise<State> {
   } catch {
     state = { cursor: 0, dead: {} };
   }
-  // Products already hidden in the build stay on the list until a check finds them for sale again.
+  // Products already marked sold out in the build stay on the list until a check finds them for sale again.
   for (const id of (BUILT_DEAD as { ids: string[] }).ids) {
-    state.dead[id] ??= { slug: slugOf(id), since: new Date().toISOString(), reason: 'hidden in build' };
+    state.dead[id] ??= { slug: slugOf(id), since: new Date().toISOString(), reason: 'marked sold out in build' };
   }
   return state;
 }
@@ -119,7 +119,7 @@ export async function deadList() {
   return { ids: Object.keys(s.dead).sort(), dead: s.dead, checked: s.cursor, total: AE_ITEMS.length, lastPass: s.lastPass };
 }
 
-/** Checks the next product in the catalog. A listing must look gone twice in a row before it's hidden. */
+/** Checks the next product in the catalog. A listing must look gone twice in a row before it's marked sold out. */
 export async function sweepTick() {
   if (!AE_ITEMS.length) return;
   const s = await load();

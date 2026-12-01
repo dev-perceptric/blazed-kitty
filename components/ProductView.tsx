@@ -140,6 +140,7 @@ export default function ProductView({ product, chart }: { product: Product; char
       </div>
 
       <div className="pdp-info">
+        {product.soldOut && <span className="oos-note">Out of stock</span>}
         <h1>{product.name}</h1>
         <p className="pdp-price">{formatPrice(product.price)}</p>
         <p className="pdp-blurb">{product.blurb}</p>
@@ -176,8 +177,8 @@ export default function ProductView({ product, chart }: { product: Product; char
             <span aria-live="polite">{qty}</span>
             <button type="button" onClick={() => setQty(Math.min(10, qty + 1))} aria-label="One more">+</button>
           </div>
-          <button type="button" className="btn btn-grow" onClick={addToBag} disabled={!size}>
-            {!size ? 'Select a size' : added ? 'Added' : 'Add to bag'}
+          <button type="button" className="btn btn-grow" onClick={addToBag} disabled={!size || product.soldOut}>
+            {product.soldOut ? 'Out of stock' : !size ? 'Select a size' : added ? 'Added' : 'Add to bag'}
           </button>
         </div>
 

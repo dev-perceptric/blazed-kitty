@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     // CJ items only sell in the color and size combos CJ actually stocks.
     .filter(({ i, p }) => inStock(p!, i.color, i.size));
   // Pieces taken off the store since they went in the bag.
-  const offStore = items.filter((i) => !getProduct(i.slug)).map((i) => ({ slug: i.slug, color: i.color, size: i.size }));
+  const offStore = items.filter((i) => !getProduct(i.slug) || getProduct(i.slug)!.soldOut).map((i) => ({ slug: i.slug, color: i.color, size: i.size }));
   if (offStore.length) {
     return NextResponse.json({ error: 'Something in your bag sold out, so we took it out. Check your bag and try again.', soldOut: offStore }, { status: 409 });
   }

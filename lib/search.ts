@@ -59,5 +59,6 @@ export function searchProducts(list: Product[], query: string): Product[] {
     }
     if (ok) scored.push({ p: d.p, score: score + (d.name.startsWith(words[0]) ? 1 : 0) });
   }
-  return scored.sort((a, b) => b.score - a.score).map((s) => s.p);
+  // Sold-out pieces still show up, after everything that can be bought.
+  return scored.sort((a, b) => Number(!!a.p.soldOut) - Number(!!b.p.soldOut) || b.score - a.score).map((s) => s.p);
 }

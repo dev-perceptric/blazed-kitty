@@ -88,7 +88,7 @@ function items(p: Product): string[] {
         `<link>${esc(`${SITE_URL}/product/${p.slug}`)}</link>` +
         tag('image_link', imgs[0]) +
         imgs.slice(1, 11).map((src) => tag('additional_image_link', src)).join('') +
-        tag('availability', 'in_stock') +
+        tag('availability', p.soldOut ? 'out_of_stock' : 'in_stock') +
         tag('price', `${p.price.toFixed(2)} USD`) +
         tag('condition', 'new') +
         tag('brand', BRAND) +

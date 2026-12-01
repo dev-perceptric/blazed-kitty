@@ -222,6 +222,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .tile-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line-strong); }
 .tile-more { font-size: 12px; color: var(--muted); margin-left: 2px; }
 .badge { position: absolute; top: 10px; left: 10px; z-index: 2; background: var(--pink); color: #fff; padding: 4px 9px; border-radius: 999px; font-size: 11px; }
+.badge-oos { background: var(--ink); }
+.oos-note { display: inline-block; background: var(--ink); color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 
 /* Sections */
 .sec { padding-block: 56px; }

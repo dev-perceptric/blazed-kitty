@@ -18,7 +18,7 @@ export default function ProductCard({ product, eager = false, kicker }: { produc
       <Link href={`/product/${product.slug}`} className="tile-link">
         <div className="tile-media">
           {product.afterDark ? <AdultBlur>{photo}</AdultBlur> : photo}
-          {isNew(product) && <span className="badge">New</span>}
+          {product.soldOut ? <span className="badge badge-oos">Out of stock</span> : isNew(product) && <span className="badge">New</span>}
         </div>
         <div className="tile-info">
           {kicker && <span className="tile-kicker">{kicker}</span>}

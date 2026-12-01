@@ -1,5 +1,6 @@
 # Once a day: copy the list of gone AliExpress listings from the live store into lib/ae-dead.json.
-# If it changed, commit it and rebuild the store, so those products drop off every page, search and the Google feed.
+# If it changed, commit it and rebuild the store, so those products show as Out of stock (sorted last, can't be bought,
+# out_of_stock in the Google feed).
 # The store finds them with a background check (lib/ae-health.ts) and serves them at /api/catalog/dead.
 name: Catalog health
 

@@ -14,6 +14,7 @@ export function aeVariant(p: Product, color: string, size: string) {
 
 /** Dropship items only come in the combos the supplier stocks. Printful pieces come in all of them. */
 export function inStock(p: Product, color: string, size: string) {
+  if (p.soldOut) return false;
   if (p.cj) return !!cjVariant(p, color, size);
   if (p.ae) return !!aeVariant(p, color, size);
   return true;
