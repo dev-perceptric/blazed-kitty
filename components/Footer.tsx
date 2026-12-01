@@ -12,6 +12,7 @@ export default function Footer() {
           <h4>Shop</h4>
           <Link href="/collections/all">All Y2K Clothing</Link>
           <Link href="/y2k-fashion">Y2K Fashion Guide</Link>
+          <Link href="/blog">Y2K Blog</Link>
           {menu.depts.map((d) => <Link key={d.id} href={d.href}>{d.label}</Link>)}
           {menu.fresh.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
         </nav>

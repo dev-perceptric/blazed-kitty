@@ -104,6 +104,7 @@ export default function Header({ menu }: { menu: Menu }) {
               {mega === t.id && <Dropdown panel={t.panel} onPick={() => setMega(null)} />}
             </div>
           ))}
+          <Link href="/blog" className={pathname.startsWith('/blog') ? 'is-on' : ''} onMouseEnter={() => setMega(null)}>Blog</Link>
           <Link href="/about" className={pathname === '/about' ? 'is-on' : ''} onMouseEnter={() => setMega(null)}>About</Link>
           <Link href="/track" className={pathname === '/track' ? 'is-on' : ''} onMouseEnter={() => setMega(null)}>Track Order</Link>
         </nav>
@@ -149,6 +150,7 @@ export default function Header({ menu }: { menu: Menu }) {
               <div className="m-cats">{menu.fresh.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}</div>
             </details>
             <Link href="/collections/all" className="m-top">All Y2K Clothing</Link>
+            <Link href="/blog" className="m-top">Blog</Link>
             <Link href="/track" className="m-top">Track Order</Link>
             <Link href="/about" className="m-top">About</Link>
             <Link href="/faq" className="m-top">FAQ</Link>
