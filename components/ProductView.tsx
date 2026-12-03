@@ -32,6 +32,13 @@ export default function ProductView({ product, chart }: { product: Product; char
   const touchX = useRef<number | null>(null);
   const wheelLock = useRef(0);
 
+  // Club members only: tell the server which piece they looked at, for one browse reminder email.
+  // Anonymous shoppers have no bk_known cookie, so nothing is sent for them.
+  useEffect(() => {
+    if (!document.cookie.split('; ').includes('bk_known=1') || !navigator.sendBeacon) return;
+    navigator.sendBeacon('/api/lifecycle/view', new Blob([JSON.stringify({ slug: product.slug })], { type: 'application/json' }));
+  }, [product.slug]);
+
   // Left / right arrow keys move through the photos.
   useEffect(() => {
     if (count < 2) return;

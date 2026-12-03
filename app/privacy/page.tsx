@@ -44,6 +44,7 @@ export default function PrivacyPage() {
         <li><b>To take, ship and support your order,</b> including order and tracking emails and returns. We need this to keep our deal with you (contract).</li>
         <li><b>To stop fraud and keep the site safe.</b> This is in our and your interest (legitimate interests).</li>
         <li><b>To send the newsletter,</b> only if you signed up. You can unsubscribe in any email (consent).</li>
+        <li><b>To send you reminders,</b> only if you joined the newsletter: a note about a piece you looked at or left at checkout, and tips after you order. After you join, a cookie remembers you on this browser so we know which pieces you viewed. You can unsubscribe in any email (consent).</li>
         <li><b>To keep tax and accounting records,</b> because the law requires it (legal obligation).</li>
       </ul>
 

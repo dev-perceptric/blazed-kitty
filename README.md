@@ -29,6 +29,7 @@ Open http://localhost:3000.
 | `lib/printful.ts`, `lib/stripe.ts`, `lib/cj.ts` | Small API helpers for the webhook |
 | `lib/cj-products.json` | CJ Dropshipping products, written by `scripts/cj_catalog.py` |
 | `app/api/newsletter` | Adds emails to a Resend audience (needs `RESEND_API_KEY` and `RESEND_AUDIENCE_ID`) |
+| `lib/lifecycle.ts`, `app/api/lifecycle/view` | Lifecycle events for Resend Automations (see below) |
 
 Copy `.env.example` to `.env.local` and fill in keys as each service gets connected. Without keys the store still runs; checkout and sign-up show a plain "not connected yet" message.
 
@@ -160,3 +161,22 @@ Paid AliExpress items are ordered by the Stripe webhook with the cheapest shippi
 ## Next up
 
 - Order and shipping emails through Resend
+
+## Lifecycle emails (Resend Automations)
+
+The emails, their timing and their templates live in Resend (Automations, names start with "BK"). The store only sends events:
+
+| Event | Sent from | Sent when | Starts |
+|---|---|---|---|
+| `newsletter.subscribed` | `app/api/newsletter` | Someone joins the Bad Kitty Club for the first time | Welcome series (3 emails, stops when they order) |
+| `product.viewed` | `app/api/lifecycle/view` | A club member opens a product page (max once a day per person) | One browse reminder if no checkout in 2 hours |
+| `checkout.started` | `app/api/checkout` | A club member starts checkout (max once every 12 hours per person) | Up to 3 checkout reminders, stops when they order |
+| `order.placed` | `app/api/stripe-webhook` | A paid order (once per order, even when Stripe retries) | Thank you; fit check, cross-sell and win-back only if `marketing` is true |
+
+How it works:
+
+- Events use the Resend key saved under Email settings. No key, no events. Nothing ever blocks a signup, checkout or order.
+- Club members get a signed `bk_id` cookie (httpOnly) at signup, plus a `bk_known=1` flag the product page checks before pinging. Without a member cookie no browse or checkout events are sent.
+- The cookie is signed with `LIFECYCLE_SECRET` (falls back to `ADMIN_TOKEN`). Use 16+ characters. Changing it signs everyone out of reminders until they sign up again.
+- Set `LIFECYCLE_EVENTS=off` to stop all events without a deploy of the Resend side.
+- Order and tracking emails stay in /admin/orders. Resend only sends marketing and the order thank-you.

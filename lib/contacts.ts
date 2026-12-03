@@ -189,6 +189,16 @@ export async function backfillBuyers() {
   return { buyers: emails.size, synced: done, failed: failed.slice(0, 5) };
 }
 
+/** True when this email already agreed to marketing and is still subscribed. Null when Resend can't be reached. */
+export async function isSubscribed(email: string): Promise<boolean | null> {
+  try {
+    const found = await getContact(email.trim().toLowerCase());
+    return !!found && !found.unsubscribed && found.properties?.bk_marketing === 'yes';
+  } catch {
+    return null;
+  }
+}
+
 /** Newsletter signup: they asked for emails, so they're subscribed. */
 export function addSubscriber(email: string, source: 'newsletter' | 'bag' = 'newsletter') {
   return upsertContact({ email, marketing: true, props: { bk_source: source } });

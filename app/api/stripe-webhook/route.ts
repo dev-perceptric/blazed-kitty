@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { fulfil } from '@/lib/fulfil';
-import { syncBuyer } from '@/lib/contacts';
+import { isSubscribed, syncBuyer } from '@/lib/contacts';
+import { HOUR, firstTimeIn, sendLifecycleEvent } from '@/lib/lifecycle';
+import { orderNumber } from '@/lib/orders';
 import { verifyStripeSignature, type CheckoutSession } from '@/lib/stripe';
 
 export const runtime = 'nodejs';
@@ -35,9 +37,22 @@ export async function POST(req: Request) {
   // Copy the buyer into the Resend customer list. Never blocks or fails the order.
   const email = session.customer_details?.email;
   if (email) {
-    syncBuyer(email).catch((e) => {
-      if (!/not set up/i.test(e.message)) console.warn('contacts: could not sync buyer', e.message);
-    });
+    syncBuyer(email)
+      .catch((e) => {
+        if (!/not set up/i.test(e.message)) console.warn('contacts: could not sync buyer', e.message);
+      })
+      // Then tell Resend about the order: it ends the welcome and checkout reminders and starts the
+      // post-purchase emails. Stripe retries webhooks, so each order is sent once.
+      .then(async () => {
+        if (!firstTimeIn(`order:${session.id}`, 7 * 24 * HOUR)) return;
+        const total = (session as { amount_total?: number | null }).amount_total;
+        await sendLifecycleEvent(email, 'order.placed', {
+          order_number: orderNumber(session.id),
+          order_total: Math.round(total ?? 0) / 100,
+          // Only buyers who agreed to marketing get the fit check, cross-sell and win-back emails.
+          marketing: (await isSubscribed(email)) === true,
+        });
+      });
   }
 
   try {

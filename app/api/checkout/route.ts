@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { aeVariant, cjVariant, getProduct, inStock } from '@/lib/products';
 import { isOversized, sizeLabel } from '@/lib/sizing';
 import { checkAe } from '@/lib/ae-health';
+import { cookies } from 'next/headers';
+import { HOUR, ID_COOKIE, firstTimeIn, productImage, productUrl, readEmail, sendLifecycleEvent } from '@/lib/lifecycle';
 
 export const runtime = 'nodejs';
 
@@ -90,6 +92,20 @@ export async function POST(req: Request) {
   if (!res.ok) {
     console.error('Stripe checkout error', data?.error?.message);
     return NextResponse.json({ error: 'Checkout could not start. Try again in a minute.' }, { status: 502 });
+  }
+
+  // Club members who leave checkout get up to three reminders from Resend. Stops when they order.
+  // At most one reminder series per shopper every 12 hours.
+  const email = readEmail(cookies().get(ID_COOKIE)?.value);
+  if (email && firstTimeIn(`checkout:${email}`, 12 * HOUR)) {
+    const first = lines[0].p!;
+    const more = lines.length - 1;
+    void sendLifecycleEvent(email, 'checkout.started', {
+      cart_url: productUrl(first, 'cart'),
+      item_name: more > 0 ? `${first.name} and ${more} more` : first.name,
+      item_image: productImage(first),
+      cart_total: Math.round(lines.reduce((t, { i, p }) => t + p!.price * i.qty, 0) * 100) / 100,
+    });
   }
   return NextResponse.json({ url: data.url });
 }
