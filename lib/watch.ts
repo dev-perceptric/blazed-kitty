@@ -43,11 +43,13 @@ export async function watchSignIn() {
     await alertOwner('ae-signed-out', 'AliExpress is not connected', ['The store is not signed in to AliExpress, so AliExpress orders will fail.', RECONNECT]);
     return;
   }
-  const left = Math.min(Date.parse(s.accessExpires), Date.parse(s.refreshExpires)) - Date.now();
+  // The access part lasts a day and renews itself, so it is always under a day away. What runs out for good is
+  // the renewal window, fixed by AliExpress when the store signs in (about two days).
+  const left = Date.parse(s.refreshExpires) - Date.now();
   if (left < SIGN_IN_WARNING_MS) {
     const when = new Date(Date.now() + Math.max(0, left)).toUTCString();
     await alertOwner('ae-expiring', 'AliExpress sign-in runs out soon', [
-      `The store’s AliExpress sign-in runs out ${left > 0 ? `on ${when}` : 'now'}. After that, AliExpress orders fail.`,
+      `The store’s AliExpress sign-in can no longer be renewed ${left > 0 ? `after ${when}` : 'from now on'}. About a day later AliExpress orders start to fail.`,
       RECONNECT,
     ]);
   }
