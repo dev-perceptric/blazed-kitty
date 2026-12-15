@@ -1,5 +1,15 @@
 import { keepAliExpressAlive } from './lib/aliexpress';
 import { sweepTick } from './lib/ae-health';
+import { ensureWelcomeCode } from './lib/promo';
+
+// Make sure the popup's welcome code works at Stripe checkout.
+void (async () => {
+  try {
+    console.log('welcome code', await ensureWelcomeCode());
+  } catch (e) {
+    console.warn('welcome code: could not set up', (e as Error).message);
+  }
+})();
 
 // Keep the AliExpress sign-in fresh while the store is quiet.
 const tick = () =>
