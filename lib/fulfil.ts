@@ -21,7 +21,8 @@ const money = (cents: number | null | undefined) => ((cents ?? 0) / 100).toFixed
 function recipientFrom(s: CheckoutSession): Recipient {
   const ship = s.collected_information?.shipping_details ?? s.shipping_details;
   const a = ship?.address;
-  if (!a?.line1 || !a.city || !a.country || !a.postal_code) {
+  // Ireland's Eircode is optional at Stripe checkout, so an Irish address may have no postal code.
+  if (!a?.line1 || !a.city || !a.country || (!a.postal_code && a.country.toUpperCase() !== 'IE')) {
     throw new Error(`Session ${s.id} has no full shipping address`);
   }
   const country = a.country.toUpperCase();
@@ -32,7 +33,7 @@ function recipientFrom(s: CheckoutSession): Recipient {
     city: a.city,
     state_code: STATE_COUNTRIES.has(country) && a.state ? a.state : undefined,
     country_code: country,
-    zip: a.postal_code,
+    zip: a.postal_code ?? '',
     email: s.customer_details?.email || undefined,
     phone: s.customer_details?.phone || undefined,
   };
