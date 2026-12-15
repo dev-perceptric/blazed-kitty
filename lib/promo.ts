@@ -15,6 +15,8 @@ async function call<T = unknown>(path: string, form?: URLSearchParams): Promise<
       'Stripe-Version': VERSION,
     },
     body: form,
+    // Never serve a saved answer: the code's state changes from the Stripe dashboard too.
+    cache: 'no-store',
   });
   const data = await res.json();
   if (!res.ok) throw new Error(`Stripe ${path} failed: ${data?.error?.message ?? res.status}`);
@@ -71,4 +73,31 @@ export async function replaceWelcomeCode() {
   await Promise.all(old.map((p) => call(`/promotion_codes/${p.id}`, new URLSearchParams({ active: 'false' }))));
   const fresh = await createWelcomeCode();
   return { turnedOff: old.map((p) => p.id), created: fresh.id };
+}
+
+/**
+ * Asks Stripe to put each active welcome code on a test checkout for one $10 item, and reports what Stripe says.
+ * The test checkout is never shown to anyone and expires unpaid.
+ */
+export async function tryWelcomeCode() {
+  const codes = await listActive();
+  return Promise.all(
+    codes.map(async (p) => {
+      const form = new URLSearchParams({
+        mode: 'payment',
+        success_url: 'https://blazedkitty.com/',
+        'line_items[0][quantity]': '1',
+        'line_items[0][price_data][currency]': 'usd',
+        'line_items[0][price_data][unit_amount]': '1000',
+        'line_items[0][price_data][product_data][name]': 'Welcome code test',
+        'discounts[0][promotion_code]': p.id,
+      });
+      try {
+        const s = await call<{ id: string; amount_total: number }>('/checkout/sessions', form);
+        return { id: p.id, works: true, totalCents: s.amount_total };
+      } catch (e) {
+        return { id: p.id, works: false, stripeSays: (e as Error).message };
+      }
+    }),
+  );
 }

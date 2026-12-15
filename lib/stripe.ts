@@ -33,6 +33,8 @@ export async function stripe<T = any>(path: string, init: { method?: string; for
     method: init.method ?? 'GET',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: init.form,
+    // Always ask Stripe: orders and payments change, and the hourly watch runs outside a request.
+    cache: 'no-store',
   });
   const data = await res.json();
   if (!res.ok) throw new Error(`Stripe ${path} failed: ${data?.error?.message ?? res.status}`);
