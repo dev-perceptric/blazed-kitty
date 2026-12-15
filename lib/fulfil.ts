@@ -11,6 +11,7 @@ import {
   type Recipient,
 } from '@/lib/printful';
 import { getSession, getSessionLineItems, stripe, type CheckoutSession } from '@/lib/stripe';
+import { fullStateName } from '@/lib/regions';
 
 // Countries where Printful needs a state or province code.
 const STATE_COUNTRIES = new Set(['US', 'CA', 'AU']);
@@ -114,7 +115,7 @@ async function sendAe(session: CheckoutSession, lines: Line[]) {
   });
   return placeAeOrder(`${externalIdFor(session.id)}-AE`, {
     name: r.name, address1: r.address1, address2: r.address2, city: r.city,
-    state: ship?.address?.state ?? undefined, countryCode: r.country_code, zip: r.zip, phone: r.phone,
+    state: fullStateName(r.country_code, ship?.address?.state), countryCode: r.country_code, zip: r.zip, phone: r.phone,
   }, aeLines);
 }
 
