@@ -3,6 +3,7 @@
 // - a paid order could not be sent to its supplier, or was never sent
 // - an AliExpress order was placed but is still waiting for payment, or was cancelled
 import { alertOwner } from './alerts';
+import { oneTapLink, sendDueReminder } from './ae-reminders';
 import { aeOrderStatus, connectionStatus, keepAliExpressAlive } from './aliexpress';
 import { listOrders, type AdminOrder } from './orders';
 
@@ -10,14 +11,13 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const HALF_DAY_MS = 43_200_000;
-const SIGN_IN_WARNING_MS = DAY_MS;
 const NOT_SENT_AFTER_MS = 1_800_000;
 const UNPAID_AFTER_MS = HOUR_MS;
 const RECENT_MS = 604_800_000;
 const ORDERS_TO_CHECK = 50;
 const CENTS_DIGITS = 2;
 const AE_PREFIX = 'AliExpress ';
-const RECONNECT = 'To fix it, open https://blazedkitty.com/api/aliexpress/connect?key=YOUR_ADMIN_TOKEN while logged in to the store’s AliExpress account, and approve.';
+const reconnect = () => `To fix it, open this link while logged in to the store’s AliExpress account, and approve: ${oneTapLink()}`;
 // AliExpress order statuses that mean the parcel will not ship without help.
 const UNPAID = new Set(['PLACE_ORDER_SUCCESS', 'WAIT_BUYER_PAY']);
 // Accepts any status naming a cancel, close, risk check, freeze or dispute: "IN_CANCEL" and "RISK_CONTROL" match,
@@ -35,24 +35,16 @@ export async function watchSignIn() {
     await alertOwner('ae-renew', 'AliExpress sign-in could not be renewed', [
       `The store could not renew its AliExpress sign-in: ${(e as Error).message}`,
       'AliExpress orders will fail until the store is signed in again.',
-      RECONNECT,
+      reconnect(),
     ]);
   }
   const s = await connectionStatus();
   if (!s.connected) {
-    await alertOwner('ae-signed-out', 'AliExpress is not connected', ['The store is not signed in to AliExpress, so AliExpress orders will fail.', RECONNECT]);
+    await alertOwner('ae-signed-out', 'AliExpress is not connected', ['The store is not signed in to AliExpress, so AliExpress orders will fail.', reconnect()]);
     return;
   }
-  // The access part lasts a day and renews itself, so it is always under a day away. What runs out for good is
-  // the renewal window, fixed by AliExpress when the store signs in (about two days).
-  const left = Date.parse(s.refreshExpires) - Date.now();
-  if (left < SIGN_IN_WARNING_MS) {
-    const when = new Date(Date.now() + Math.max(0, left)).toUTCString();
-    await alertOwner('ae-expiring', 'AliExpress sign-in runs out soon', [
-      `The store’s AliExpress sign-in can no longer be renewed ${left > 0 ? `after ${when}` : 'from now on'}. About a day later AliExpress orders start to fail.`,
-      RECONNECT,
-    ]);
-  }
+  // 7, 3 and 1 day before the sign-in runs out for good, email the owner a one-tap sign-in (lib/ae-reminders.ts).
+  await sendDueReminder();
 }
 
 const describe = (o: AdminOrder) => `${o.number} for ${o.name || o.email} ($${o.total.toFixed(CENTS_DIGITS)}): ${o.items.map((i) => i.text).join(', ')}`;

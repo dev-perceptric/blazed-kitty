@@ -17,15 +17,19 @@ export async function GET(req: Request) {
   return NextResponse.json(await mailStatus());
 }
 
-// Save settings: PUT { resendKey?, from? }
+// Save settings: PUT { resendKey?, from?, alertEmail? }
 export async function PUT(req: Request) {
   if (!isAdmin(req.headers.get('x-admin-token'))) return denied();
   const body = await req.json().catch(() => ({}));
   const resendKey = typeof body.resendKey === 'string' && body.resendKey.trim() ? body.resendKey.trim() : undefined;
   const from = typeof body.from === 'string' && body.from.trim() ? body.from.trim() : undefined;
   if (resendKey && !/^re_[A-Za-z0-9_]{10,}$/.test(resendKey)) return NextResponse.json({ error: 'That doesn’t look like a Resend API key (it starts with re_).' }, { status: 400 });
+  const alertEmail = typeof body.alertEmail === 'string' && body.alertEmail.trim() ? body.alertEmail.trim() : undefined;
+  // Accepts one plain address: "owner@example.com" matches, "Owner <owner@example.com>" does not.
+  // https://regex101.com/?regex=%5E%5B%5E%5Cs%40%3C%3E%5D%2B%40%5B%5E%5Cs%40%3C%3E%5D%2B%5C.%5B%5E%5Cs%40%3C%3E%5D%2B%24&testString=owner%40example.com
+  if (alertEmail && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(alertEmail)) return NextResponse.json({ error: 'Alert email needs one plain address, e.g. owner@example.com' }, { status: 400 });
   if (from && !/@/.test(from)) return NextResponse.json({ error: 'From needs an email address, e.g. Blazed Kitty <orders@blazedkitty.com>' }, { status: 400 });
-  await saveMailSettings({ resendKey, from });
+  await saveMailSettings({ resendKey, from, alertEmail });
   return NextResponse.json(await mailStatus());
 }
 

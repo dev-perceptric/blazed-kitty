@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { SUPPORT_EMAIL } from './site';
 
-interface MailSettings { resendKey?: string; from?: string }
+interface MailSettings { resendKey?: string; from?: string; alertEmail?: string }
 
 const file = () => path.join(process.env.DATA_DIR || path.join(process.cwd(), 'data'), 'mail.json');
 const DEFAULT_FROM = 'Blazed Kitty <orders@blazedkitty.com>';
@@ -30,6 +30,8 @@ export async function config() {
     key: s.resendKey || process.env.RESEND_SEND_KEY || '',
     from: s.from || process.env.ORDER_FROM || DEFAULT_FROM,
     replyTo: process.env.ORDER_REPLY_TO || SUPPORT_EMAIL,
+    // Where owner alerts and sign-in reminders go. Saved on the server, so the address stays out of the public code.
+    alertTo: s.alertEmail || process.env.ALERT_EMAIL || SUPPORT_EMAIL,
   };
 }
 
@@ -65,13 +67,13 @@ export async function mailStatus() {
       domainStatus = undefined; // sending-only keys can't list domains
     }
   }
-  return { ready: !!c.key, from: c.from, replyTo: c.replyTo, domain, domainStatus, keyEnd: c.key ? c.key.slice(-4) : undefined };
+  return { ready: !!c.key, from: c.from, replyTo: c.replyTo, alertTo: c.alertTo, domain, domainStatus, keyEnd: c.key ? c.key.slice(-4) : undefined };
 }
 
-export async function sendEmail(msg: { to: string; subject: string; html: string; text: string }) {
+export async function sendEmail(msg: { to: string; subject: string; html: string; text: string; wrapped?: boolean }) {
   const c = await config();
   if (!c.key) throw new Error('Email sending is not set up yet. Add a Resend API key under Email settings.');
-  const body = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0">${msg.html}</body></html>`;
+  const body = msg.wrapped ? msg.html : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0">${msg.html}</body></html>`;
   const r = await resend<{ id: string }>('/emails', c.key, {
     method: 'POST',
     body: { from: c.from, to: [msg.to], reply_to: c.replyTo, subject: msg.subject, html: body, text: msg.text },
