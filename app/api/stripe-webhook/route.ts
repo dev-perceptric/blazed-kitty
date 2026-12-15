@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { alertOwner } from '@/lib/alerts';
 import { fulfil } from '@/lib/fulfil';
 import { isSubscribed, syncBuyer } from '@/lib/contacts';
 import { HOUR, firstTimeIn, sendLifecycleEvent } from '@/lib/lifecycle';
@@ -62,6 +63,12 @@ export async function POST(req: Request) {
   } catch (e) {
     // A 500 makes Stripe retry for up to 3 days, so a fix to the catalog or a Printful outage heals itself.
     console.error(`stripe-webhook: failed for ${session.id}`, e);
+    // Tell the owner right away. Stripe retries, so the same order alerts at most twice a day.
+    void alertOwner(`order-failed:${session.id}`, `Order ${orderNumber(session.id)} did not reach the supplier`, [
+      `A paid order (${session.customer_details?.email ?? 'no email'}) could not be sent to its supplier.`,
+      `Reason: ${(e as Error)?.message ?? String(e)}`,
+      'Stripe retries for up to 3 days. Fix the cause, then press Retry on https://blazedkitty.com/admin/orders, or order it by hand there.',
+    ], 12 * HOUR);
     // The reason shows in Stripe > Webhooks > event deliveries, so a failed order can be fixed without the server log.
     return NextResponse.json({ error: 'Could not send the order to a supplier', reason: (e as Error)?.message ?? String(e) }, { status: 500 });
   }

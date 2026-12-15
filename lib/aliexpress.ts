@@ -147,6 +147,21 @@ export async function keepAliExpressAlive() {
   return `renewed until ${new Date(next.expire_time).toISOString()}`;
 }
 
+/** Renews the sign-in now, whatever is left on it. For the admin check. */
+export async function renewNow() {
+  const t = await loadTokens();
+  if (!t) throw new AliExpressError('AliExpress is not connected yet.', 'NOT_CONNECTED');
+  await refresh(t);
+  return connectionStatus();
+}
+
+/** The status of one AliExpress order, e.g. PLACE_ORDER_SUCCESS (waiting for payment) or WAIT_SELLER_SEND_GOODS (paid). */
+export async function aeOrderStatus(aeOrderId: string): Promise<string> {
+  const data = await ae('aliexpress.trade.ds.order.get', { single_order_query: { order_id: aeOrderId } });
+  const result = data?.aliexpress_trade_ds_order_get_response?.result ?? data?.result ?? {};
+  return String(result.order_status ?? 'UNKNOWN');
+}
+
 export async function connectionStatus() {
   const t = await loadTokens();
   if (!t) return { connected: false as const };
@@ -193,7 +208,20 @@ interface DeliveryOption {
 }
 
 /** Cheapest shipping for one item, or the fastest when ALIEXPRESS_SHIPPING=fastest. */
+const RATE_LIMIT_WAIT_MS = 8000;
+const RATE_LIMIT_TRIES = 3;
+
 export async function pickDelivery(line: AeLine, to: AeRecipient) {
+  // AliExpress limits how often one product can be quoted. Wait and ask again instead of failing the order.
+  for (let attempt = 1; ; attempt++) {
+    const options = await deliveryOptions(line, to);
+    if (options !== 'rate limited') return options;
+    if (attempt >= RATE_LIMIT_TRIES) throw new AliExpressError(`AliExpress shipping quote for ${line.productId} is rate limited, try again later`, 'RATE_LIMIT');
+    await new Promise((r) => setTimeout(r, RATE_LIMIT_WAIT_MS * attempt));
+  }
+}
+
+async function deliveryOptions(line: AeLine, to: AeRecipient) {
   const data = await ae('aliexpress.ds.freight.query', {
     queryDeliveryReq: {
       quantity: String(line.quantity),
@@ -206,8 +234,9 @@ export async function pickDelivery(line: AeLine, to: AeRecipient) {
       locale: 'en_US',
     },
   });
-  const options: DeliveryOption[] = data?.aliexpress_ds_freight_query_response?.result?.delivery_options?.delivery_option_d_t_o
-    ?? data?.result?.delivery_options ?? [];
+  const result = data?.aliexpress_ds_freight_query_response?.result ?? data?.result ?? {};
+  if (/RATE_LIMIT|FREQUENCY/i.test(String(result.msg ?? ''))) return 'rate limited' as const;
+  const options: DeliveryOption[] = result.delivery_options?.delivery_option_d_t_o ?? result.delivery_options ?? [];
   if (!options.length) throw new AliExpressError(`No AliExpress shipping for ${line.productId} to ${to.countryCode}`, 'NO_DELIVERY');
   const fee = (o: DeliveryOption) => (o.free_shipping === true || o.free_shipping === 'true' ? 0 : Number(o.shipping_fee_cent ?? 999));
   const days = (o: DeliveryOption) => Number(o.max_delivery_days ?? 99);

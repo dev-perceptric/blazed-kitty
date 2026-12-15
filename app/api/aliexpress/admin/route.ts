@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdmin } from '@/lib/admin';
-import { ae, connectionStatus } from '@/lib/aliexpress';
+import { ae, connectionStatus, renewNow } from '@/lib/aliexpress';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +18,15 @@ const ALLOWED = new Set([
 
 export async function GET(req: Request) {
   if (!isAdmin(req.headers.get('x-admin-token'))) return NextResponse.json({ error: 'Not allowed' }, { status: 403 });
+  // ?renew=1 renews the sign-in now, to check that renewing really moves both end dates.
+  if (new URL(req.url).searchParams.get('renew') === '1') {
+    const before = await connectionStatus();
+    try {
+      return NextResponse.json({ before, after: await renewNow() });
+    } catch (e) {
+      return NextResponse.json({ before, error: (e as Error).message });
+    }
+  }
   return NextResponse.json(await connectionStatus());
 }
 

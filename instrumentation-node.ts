@@ -1,6 +1,6 @@
-import { keepAliExpressAlive } from './lib/aliexpress';
 import { sweepTick } from './lib/ae-health';
 import { ensureWelcomeCode } from './lib/promo';
+import { watchOrders, watchSignIn } from './lib/watch';
 
 // Make sure the popup's welcome code works at Stripe checkout.
 void (async () => {
@@ -11,14 +11,21 @@ void (async () => {
   }
 })();
 
-// Keep the AliExpress sign-in fresh while the store is quiet.
-const tick = () =>
-  keepAliExpressAlive()
-    .then((s) => s !== 'fresh' && s !== 'not connected' && console.log('aliexpress sign-in', s))
-    .catch((e) => console.warn('aliexpress keep-alive failed', e.message));
+// Every hour: renew the AliExpress sign-in and warn before it runs out, then look for orders that
+// failed, were never sent, or sit unpaid at AliExpress. Problems are emailed to the owner (lib/alerts.ts).
+const WATCH_EVERY_MS = 3_600_000;
+const FIRST_WATCH_MS = 60_000;
+const watch = async () => {
+  try {
+    await watchSignIn();
+    await watchOrders();
+  } catch (e) {
+    console.warn('watch failed', (e as Error).message);
+  }
+};
 
-setTimeout(tick, 60_000);
-setInterval(tick, 3 * 3600_000);
+setTimeout(watch, FIRST_WATCH_MS);
+setInterval(watch, WATCH_EVERY_MS);
 
 // Check one AliExpress product every 15 seconds, so the whole catalog is checked about once a day.
 // Waits 10 minutes after a rate limit or sign-in problem so orders always have room to go through.
