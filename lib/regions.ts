@@ -29,3 +29,19 @@ export function fullStateName(countryCode: string, state: string | null | undefi
   if (!state) return undefined;
   return NAMES[countryCode.toUpperCase()]?.[state.trim().toUpperCase()] ?? state;
 }
+
+// Calling codes for the countries checkout ships to.
+const CALLING: Record<string, string> = {
+  US: '1', CA: '1', GB: '44', AU: '61', NZ: '64', IE: '353', DE: '49', FR: '33', NL: '31', ES: '34', IT: '39', SE: '46', DK: '45',
+};
+
+/**
+ * Splits a phone number for AliExpress, which wants the calling code and the rest apart:
+ * "+16175550123" in the US gives { phoneCountry: "+1", mobileNo: "6175550123" }.
+ */
+export function splitPhone(countryCode: string, phone: string | null | undefined) {
+  const code = CALLING[countryCode.toUpperCase()] ?? '';
+  const digits = (phone ?? '').replace(/\D/g, '');
+  const mobileNo = code && (phone ?? '').trim().startsWith('+') && digits.startsWith(code) ? digits.slice(code.length) : digits;
+  return { phoneCountry: code ? `+${code}` : '', mobileNo };
+}

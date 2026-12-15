@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { splitPhone } from './regions';
 
 // AliExpress Open Platform (IOP gateway). System APIs like "aliexpress.ds.product.get"
 // go to /sync; REST APIs like "/auth/token/create" go to /rest + path.
@@ -244,8 +245,8 @@ export async function placeAeOrder(outOrderId: string, to: AeRecipient, lines: A
           province: to.state ?? to.city,
           country: to.countryCode,
           zip: to.zip,
-          mobile_no: to.phone ?? '',
-          phone_country: to.countryCode === 'US' || to.countryCode === 'CA' ? '+1' : '',
+          mobile_no: splitPhone(to.countryCode, to.phone).mobileNo,
+          phone_country: splitPhone(to.countryCode, to.phone).phoneCountry,
           locale: 'en_US',
         },
         product_items: items,

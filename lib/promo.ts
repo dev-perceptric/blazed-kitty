@@ -21,18 +21,54 @@ async function call<T = unknown>(path: string, form?: URLSearchParams): Promise<
   return data as T;
 }
 
-export async function ensureWelcomeCode(): Promise<'exists' | 'created' | 'no key'> {
-  if (!process.env.STRIPE_SECRET_KEY) return 'no key';
-  const found = await call<{ data: unknown[] }>(`/promotion_codes?code=${encodeURIComponent(WELCOME_CODE)}&active=true&limit=1`);
-  if (found.data.length) return 'exists';
+interface PromoCode {
+  id: string;
+  code: string;
+  active: boolean;
+  customer: string | null;
+  expires_at: number | null;
+  max_redemptions: number | null;
+  times_redeemed: number;
+  restrictions: Record<string, unknown>;
+  coupon: { id: string; valid: boolean; percent_off: number | null; amount_off: number | null; currency: string | null; redeem_by: number | null; applies_to?: unknown };
+}
 
+const listActive = async () =>
+  (await call<{ data: PromoCode[] }>(`/promotion_codes?code=${encodeURIComponent(WELCOME_CODE)}&active=true&limit=10&expand[]=data.coupon.applies_to`)).data;
+
+/** Makes a fresh welcome code: WELCOME_PERCENT off, once, no limits. The popup only hands it to new club members. */
+async function createWelcomeCode() {
   const coupon = await call<{ id: string }>(
     '/coupons',
     new URLSearchParams({ percent_off: String(WELCOME_PERCENT), duration: 'once', name: `Bad Kitty Club ${WELCOME_PERCENT}% off` }),
   );
-  await call(
-    '/promotion_codes',
-    new URLSearchParams({ coupon: coupon.id, code: WELCOME_CODE, 'restrictions[first_time_transaction]': 'true' }),
-  );
+  return call<PromoCode>('/promotion_codes', new URLSearchParams({ coupon: coupon.id, code: WELCOME_CODE }));
+}
+
+export async function ensureWelcomeCode(): Promise<'exists' | 'created' | 'no key'> {
+  if (!process.env.STRIPE_SECRET_KEY) return 'no key';
+  if ((await listActive()).length) return 'exists';
+  await createWelcomeCode();
   return 'created';
+}
+
+/** The active welcome codes in Stripe and their settings, so a code that checkout refuses can be explained. */
+export async function welcomeCodeDetails() {
+  return (await listActive()).map((p) => ({
+    id: p.id,
+    customer: p.customer,
+    expiresAt: p.expires_at,
+    maxRedemptions: p.max_redemptions,
+    timesRedeemed: p.times_redeemed,
+    restrictions: p.restrictions,
+    coupon: p.coupon,
+  }));
+}
+
+/** Turns off every active welcome code and makes a clean one in its place. */
+export async function replaceWelcomeCode() {
+  const old = await listActive();
+  await Promise.all(old.map((p) => call(`/promotion_codes/${p.id}`, new URLSearchParams({ active: 'false' }))));
+  const fresh = await createWelcomeCode();
+  return { turnedOff: old.map((p) => p.id), created: fresh.id };
 }
